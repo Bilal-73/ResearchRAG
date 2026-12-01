@@ -14,3 +14,4 @@ __pycache__/
 logs/
 data/open_ragbench/
 data/state/
+azure-keys.txt

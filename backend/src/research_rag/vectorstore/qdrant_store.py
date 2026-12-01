@@ -33,7 +33,7 @@ logger = logging.getLogger(__name__)
 
 DENSE_VECTOR_NAME = "dense"
 SPARSE_VECTOR_NAME = "sparse"
-UPSERT_BATCH_SIZE = 64          # one embedding request per batch; well under Azure's limits
+UPSERT_BATCH_SIZE = 64          # one embedding request per batch (free OpenRouter tier counts requests)
 
 
 class QdrantHybridVectorStore(VectorStore):
@@ -50,7 +50,9 @@ class QdrantHybridVectorStore(VectorStore):
         logger.debug(f"Connecting QdrantHybridVectorStore: url={url}, collection={collection_name}")
         from qdrant_client import QdrantClient
 
-        return cls(QdrantClient(url=url, api_key=api_key), collection_name, embedding, sparse_encoder)
+        # 60s instead of the client's 5s default: a 64-point batch of 2048-dim vectors can take
+        # longer than 5s on a small, remote Qdrant (e.g. 0.5 vCPU on Azure Container Apps).
+        return cls(QdrantClient(url=url, api_key=api_key, timeout=60), collection_name, embedding, sparse_encoder)
 
     @property
     def embeddings(self) -> Embeddings:

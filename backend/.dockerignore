@@ -1,0 +1,14 @@
+.env
+.env.*
+!.env.example
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+logs/
+tests/
+data/open_ragbench/
+data/state/
+data/eval/
+docs/
+.vscode/

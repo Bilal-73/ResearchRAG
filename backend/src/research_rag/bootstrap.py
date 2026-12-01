@@ -41,10 +41,17 @@ def _build_cache(settings):
 
 
 def _build_llm(settings) -> LLMClient:
+    fast = None
+    if settings.llm_provider == "groq" and settings.groq_fast_model != settings.groq_chat_model:
+        fast = build_chat_model(settings, fast=True)
+    headroom = settings.llm_reasoning_token_headroom if settings.llm_provider != "azure" else 0
     return LLMClient(
         build_chat_model(settings),
         max_retries=settings.llm_max_retries,
         max_concurrency=settings.llm_max_concurrency,
+        fast_chat_model=fast,
+        max_tokens_headroom=headroom,
+        model_label=f"{settings.llm_provider}:{settings.chat_model_label}",
     )
 
 
@@ -60,7 +67,7 @@ def build_index_components(settings=None) -> dict:
     cache = _build_cache(settings)
     embeddings = CachedEmbeddings(
         build_embeddings(settings), cache,
-        namespace=f"embed:{settings.azure_openai_embedding_deployment}",   # same keys as before LangChain
+        namespace=f"embed:{settings.embedding_model_label}",   # per model: vectors never mix across models
     )
     vector_store = QdrantHybridVectorStore.connect(
         url=settings.qdrant_url,

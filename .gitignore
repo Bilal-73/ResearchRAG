@@ -17,3 +17,4 @@ desktop.ini
 # Local AI-assistant and tooling state
 .claude/
 .archify/
+azure-keys.txt

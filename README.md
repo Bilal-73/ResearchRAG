@@ -33,7 +33,7 @@ ResearchRAG/
 │   ├── config/              settings.py: every environment variable in one place
 │   ├── src/research_rag/    the package (api, agents, retrieval, guardrails, evaluation, ...)
 │   ├── scripts/             download_corpus, run_ingestion, run_api, run_evaluation, ...
-│   ├── tests/               250+ offline tests (no Azure or Qdrant needed)
+│   ├── tests/               250+ offline tests (no LLM keys or Qdrant needed)
 │   ├── docs/                system guide, responsible-AI notes, test questions, demo script
 │   └── README.md            backend deep-dive: API, status codes, evaluation, costs
 ├── frontend/                React client — start here for the UI
@@ -70,9 +70,9 @@ Full details, how to change each one, and how to free a busy port: [docs/PORTS_A
 
 ## Quick start
 
-**Prerequisites:** Python 3.11, Node.js 20.19+ (22 LTS recommended), Docker, and an Azure OpenAI
-resource with a chat deployment (e.g. `gpt-4o-mini`) and an embedding deployment
-(`text-embedding-3-small`).
+**Prerequisites:** Python 3.11, Node.js 20.19+ (22 LTS recommended), Docker, and free API keys from Groq (chat) and OpenRouter
+(embeddings + chat fallback); see [docs/CONFIGURATION.md](docs/CONFIGURATION.md). Azure OpenAI is still supported
+via `LLM_PROVIDER=azure` / `EMBEDDING_PROVIDER=azure`.
 
 **1 · Infrastructure** (from the repository root):
 
@@ -87,7 +87,7 @@ cd backend
 python -m venv .venv
 .venv\Scripts\activate            # Windows; on macOS/Linux: source .venv/bin/activate
 pip install -r requirements.txt
-copy .env.example .env            # macOS/Linux: cp .env.example .env — then fill in your Azure keys
+copy .env.example .env            # macOS/Linux: cp .env.example .env — then fill in GROQ_API_KEY and OPENROUTER_API_KEY
 python scripts/download_corpus.py --limit 50
 python scripts/run_ingestion.py
 python scripts/run_api.py
@@ -122,10 +122,10 @@ Step-by-step version with verification checks after each step: [docs/GETTING_STA
  LangGraph agent
    guard_input → classify → rewrite_query → plan → HyDE → retrieve → grade → generate → output_guard
         │                                   │                             │
-        │                         Qdrant (:6333)                 Azure OpenAI (chat)
+        │                         Qdrant (:6333)                 Groq chat (OpenRouter fallback)
         │                   hybrid dense + sparse search          answers, judges, rewrites
         │                                   │
-        └──── Redis (:6379) caches embeddings ◄── Azure OpenAI (embeddings)
+        └──── Redis (:6379) caches embeddings ◄── OpenRouter (embeddings)
 ```
 
 The full architecture, the agent graph, and the request lifecycle are in
@@ -160,6 +160,7 @@ The full architecture, the agent graph, and the request lifecycle are in
 | Know which port does what | [docs/PORTS_AND_SERVICES.md](docs/PORTS_AND_SERVICES.md) |
 | See every library and why it was picked | [docs/TECH_STACK.md](docs/TECH_STACK.md) |
 | Configure it (every environment variable) | [docs/CONFIGURATION.md](docs/CONFIGURATION.md) |
+| Deploy it to Azure Container Apps (Ubuntu, step by step) | [docs/AZURE_DEPLOYMENT.md](docs/AZURE_DEPLOYMENT.md) |
 | Follow the project's rules | [docs/DOS_AND_DONTS.md](docs/DOS_AND_DONTS.md) |
 | Fix something that is broken | [docs/TROUBLESHOOTING.md](docs/TROUBLESHOOTING.md) |
 | See what could be built next | [docs/ROADMAP.md](docs/ROADMAP.md) |

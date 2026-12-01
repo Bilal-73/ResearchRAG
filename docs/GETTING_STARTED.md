@@ -11,7 +11,7 @@ it worked before moving on.
 | Node.js | **20.19+ or 22.12+** (22 LTS recommended) | Frontend (Vite 8 requirement) |
 | Docker Desktop / Docker Engine | any recent | Qdrant and Redis |
 | Git | any recent | — |
-| Azure OpenAI | one chat deployment + one embedding deployment | LLM calls and embeddings |
+| Groq + OpenRouter | two free API keys | Chat (Groq) and embeddings (OpenRouter) |
 
 Disk: about 2–3 GB for the Python environment (PyTorch is pulled in by the cross-encoder reranker),
 plus about 2 GB if you download the full judged corpus.
@@ -60,16 +60,11 @@ Create your environment file. On Windows: `copy .env.example .env`. On macOS/Lin
 `cp .env.example .env`. Then open `.env` and fill in at least:
 
 ```
-AZURE_OPENAI_EMBEDDING_ENDPOINT=https://<resource>.cognitiveservices.azure.com
-AZURE_OPENAI_EMBEDDING_API_KEY=...
-AZURE_OPENAI_EMBEDDING_DEPLOYMENT=text-embedding-3-small
-AZURE_OPENAI_CHAT_ENDPOINT=https://<resource>.openai.azure.com
-AZURE_OPENAI_CHAT_API_KEY=...
-AZURE_OPENAI_CHAT_DEPLOYMENT=gpt-4o-mini
+GROQ_API_KEY=gsk_...
+OPENROUTER_API_KEY=sk-or-...
 ```
 
-Use the **base** resource URL only, with no `/openai/deployments/...` path. Every other variable has a
-working default. See [CONFIGURATION.md](CONFIGURATION.md).
+Every other variable has a working default. See [CONFIGURATION.md](CONFIGURATION.md).
 
 **Check:** `python -m pytest tests -q` (after `pip install -r requirements-dev.txt`). It is fully
 offline and should report 250+ passed.

@@ -9,8 +9,8 @@
 | Validation & config | **Pydantic** v2, **pydantic-settings** | 2.7+ / 2.2+ | Every setting is typed and validated once, at startup, from `.env`. |
 | Agent orchestration | **LangGraph** | 1.x | Explicit state machine with conditional edges, bounded retries and checkpointed memory. |
 | LLM primitives | **LangChain Core**, **langchain-openai** | 1.x | `ChatPromptTemplate`, LCEL chains, `Embeddings` / `VectorStore` / `BaseRetriever` interfaces. |
-| Chat model | Azure OpenAI **gpt-4o-mini** | API 2025-01-01-preview | Classify, rewrite, HyDE, plan, grade, generate and verify. Cheap and fast enough for 4–8 calls per turn. |
-| Embeddings | Azure OpenAI **text-embedding-3-small** | API 2023-05-15 | Dense vectors for chunks and queries. |
+| Chat model | Groq **gpt-oss-120b** (answers) + **gpt-oss-20b** (cheap steps), OpenRouter `openrouter/free` fallback | OpenAI-compatible | Classify, rewrite, HyDE, plan, grade, generate and verify. Azure OpenAI is still supported via `LLM_PROVIDER=azure`. |
+| Embeddings | OpenRouter **nvidia/nemotron-3.5-embed-1b:free** (or local `bge-small-en-v1.5`) | OpenAI-compatible | Dense vectors for chunks and queries. |
 | Sparse vectors | Hashing encoder (in-repo) | — | Lexical signal for hybrid search without a fitted vocabulary. |
 | Vector database | **Qdrant** (`qdrant-client`) | 1.10+ | Native hybrid dense + sparse search and payload filters. Runs in Docker. Has an in-memory mode used by tests. |
 | Reranker | **sentence-transformers** cross-encoder `ms-marco-MiniLM-L-6-v2` | 2.7+ | Local CPU reranking of the fused candidates. Pulls in PyTorch. |
@@ -21,7 +21,7 @@
 | Evaluation | **RAGAS**, **datasets** | 0.3.x | Faithfulness, answer relevancy, context precision/recall. Optional install. |
 | PII (optional) | **Presidio** + spaCy `en_core_web_sm` | 2.2+ | Detects names, not just regex patterns. `PII_BACKEND=presidio`. |
 | Figure captions (optional) | Any OpenAI-compatible VLM, e.g. **Qwen2.5-VL-7B** via **Ollama** | — | Reads axes and trends off figures. `CAPTION_FIGURES=true`. |
-| Tests | **pytest** | 8+ | 250+ offline tests. LangChain fakes stand in for Azure, and in-memory Qdrant for the vector store. |
+| Tests | **pytest** | 8+ | 250+ offline tests. LangChain fakes stand in for the LLM providers, and in-memory Qdrant for the vector store. |
 
 Requirement files are layered, so you install only what you need:
 

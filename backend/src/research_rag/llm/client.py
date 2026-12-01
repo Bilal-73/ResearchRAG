@@ -8,10 +8,12 @@ lives in exactly one place:
   * retries on 429 / 5xx / timeouts / connection errors with exponential
     backoff + jitter, honouring the server's ``Retry-After`` header;
   * a semaphore caps simultaneous in-flight calls (several API users
-    share one Azure quota);
+    share one upstream quota);
+  * optional routing of cheap steps (``fast_purposes``) to a smaller, faster
+    model, so free-tier request/token budgets stretch further;
   * counters (calls, retries, rate-limit hits, failures) that /health shows.
 
-The model itself is any ``BaseChatModel`` (``AzureChatOpenAI`` in production,
+The model itself is any ``BaseChatModel`` (Groq/OpenRouter ``ChatOpenAI`` in production,
 a scripted fake in tests); it is built with ``max_retries=0`` because this
 class owns the retry policy. Each call runs with ``run_name=<purpose>``, so a
 LangSmith / callback trace names every step.
@@ -39,6 +41,9 @@ logger = logging.getLogger(__name__)
 
 _RETRYABLE_STATUS = {408, 409, 429, 500, 502, 503, 504}
 
+# Agent steps that only classify, plan or rephrase — routed to the fast model when one is set.
+DEFAULT_FAST_PURPOSES = frozenset({"classify", "plan", "rewrite", "hyde", "grade", "chitchat", "summarize"})
+
 MessagesLike = PromptValue | Sequence[BaseMessage] | Sequence[dict]
 
 
@@ -56,8 +61,16 @@ class LLMClient:
         max_delay: float = 20.0,
         max_concurrency: int = 4,
         sleep: Callable[[float], None] = time.sleep,
+        fast_chat_model: BaseChatModel | None = None,
+        fast_purposes: frozenset[str] = DEFAULT_FAST_PURPOSES,
+        max_tokens_headroom: int = 0,
+        model_label: str | None = None,
     ):
         self.chat_model = chat_model
+        self.fast_chat_model = fast_chat_model
+        self._fast_purposes = fast_purposes
+        self._max_tokens_headroom = max_tokens_headroom
+        self._model_label = model_label
         self._max_retries = max_retries
         self._base_delay = base_delay
         self._max_delay = max_delay
@@ -68,7 +81,15 @@ class LLMClient:
 
     @property
     def deployment(self) -> str | None:
-        return getattr(self.chat_model, "deployment_name", None) or getattr(self.chat_model, "model_name", None)
+        if self._model_label:
+            return self._model_label
+        model = getattr(self.chat_model, "runnable", self.chat_model)   # unwrap .with_fallbacks()
+        return getattr(model, "deployment_name", None) or getattr(model, "model_name", None)
+
+    def _model_for(self, purpose: str):
+        if self.fast_chat_model is not None and purpose.split(":", 1)[0] in self._fast_purposes:
+            return self.fast_chat_model
+        return self.chat_model
 
     # ------------------------------------------------------------------ public
     def chat(
@@ -85,8 +106,8 @@ class LLMClient:
         if json_mode:
             kwargs["response_format"] = {"type": "json_object"}
         if max_tokens:
-            kwargs["max_tokens"] = max_tokens
-        model = self.chat_model.bind(**kwargs).with_config(run_name=purpose, tags=[purpose])
+            kwargs["max_tokens"] = max_tokens + self._max_tokens_headroom
+        model = self._model_for(purpose).bind(**kwargs).with_config(run_name=purpose, tags=[purpose])
 
         attempt = 0
         while True:

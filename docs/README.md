@@ -15,6 +15,7 @@ Repository-wide documentation for Research RAG. Each application also has its ow
 | 6 | [DOS_AND_DONTS.md](DOS_AND_DONTS.md) | The rules this codebase follows: what to do and what never to do. |
 | 7 | [TROUBLESHOOTING.md](TROUBLESHOOTING.md) | Symptom → cause → fix, for both apps and the infrastructure. |
 | 8 | [ROADMAP.md](ROADMAP.md) | Known limitations and the improvements that can be built next. |
+| 9 | [AZURE_DEPLOYMENT.md](AZURE_DEPLOYMENT.md) | How do I deploy it to Azure Container Apps with free Groq/OpenRouter models, and tear it down? |
 
 ## Other material
 

@@ -12,17 +12,44 @@ from pydantic_settings import BaseSettings, SettingsConfigDict
 class Settings(BaseSettings):
     model_config = SettingsConfigDict(env_file=".env", env_file_encoding="utf-8", extra="ignore")
 
-    # ---- Azure OpenAI: embeddings (can be a different resource than chat) ----
-    azure_openai_embedding_endpoint: str
-    azure_openai_embedding_api_key: str
-    azure_openai_embedding_api_version: str = "2023-05-15"
-    azure_openai_embedding_deployment: str
+    # ---- Model providers ----
+    # Chat and embeddings are chosen independently. Groq has no embeddings API, so
+    # the free setup is: chat on Groq (OpenRouter as automatic fallback), embeddings
+    # on OpenRouter. Azure OpenAI is still supported for either role.
+    llm_provider: Literal["groq", "openrouter", "azure"] = "groq"
+    embedding_provider: Literal["openrouter", "local", "azure"] = "openrouter"
+    # "local" = sentence-transformers on this machine's CPU: no API, no rate limit.
+    # Use it when OpenRouter's free cap (50 requests/day without credits) runs out.
+    local_embedding_model: str = "BAAI/bge-small-en-v1.5"
 
-    # ---- Azure OpenAI: chat/generation (can be a different resource than embeddings) ----
-    azure_openai_chat_endpoint: str
-    azure_openai_chat_api_key: str
+    # ---- Groq (OpenAI-compatible; chat only) ----
+    groq_api_key: str | None = None
+    groq_base_url: str = "https://api.groq.com/openai/v1"
+    groq_chat_model: str = "openai/gpt-oss-120b"   # answer generation + groundedness check
+    groq_fast_model: str = "openai/gpt-oss-20b"    # cheap steps: classify, plan, rewrite, HyDE, grade ...
+    groq_reasoning_effort: str | None = "low"      # gpt-oss / qwen reasoning models; empty = provider default
+
+    # ---- OpenRouter (OpenAI-compatible; chat + embeddings) ----
+    openrouter_api_key: str | None = None
+    openrouter_base_url: str = "https://openrouter.ai/api/v1"
+    openrouter_chat_model: str = "openrouter/free"      # primary when LLM_PROVIDER=openrouter
+    openrouter_fallback_model: str = "openrouter/free"  # used when the primary provider fails (e.g. Groq 429)
+    openrouter_embedding_model: str = "nvidia/nemotron-3.5-embed-1b:free"
+    llm_fallback_enabled: bool = True              # Groq -> OpenRouter on errors / rate limits
+
+    # Reasoning models spend completion tokens on hidden reasoning before the answer,
+    # so every step's small max_tokens cap gets this much headroom added.
+    llm_reasoning_token_headroom: int = 512
+
+    # ---- Azure OpenAI (optional; only read when a provider above is "azure") ----
+    azure_openai_embedding_endpoint: str | None = None
+    azure_openai_embedding_api_key: str | None = None
+    azure_openai_embedding_api_version: str = "2023-05-15"
+    azure_openai_embedding_deployment: str | None = None
+    azure_openai_chat_endpoint: str | None = None
+    azure_openai_chat_api_key: str | None = None
     azure_openai_chat_api_version: str = "2025-01-01-preview"
-    azure_openai_chat_deployment: str
+    azure_openai_chat_deployment: str | None = None
 
     # ---- Separate VLM: figure captioning only (optional — see CAPTION_FIGURES) ----
     vlm_api_base: str | None = None
@@ -79,7 +106,7 @@ class Settings(BaseSettings):
     # ---- Rate limiting ----
     rate_limit_per_minute: int = 10        # per API client
     rate_limit_per_hour: int = 100         # per API client
-    global_rate_limit_per_minute: int = 60 # across every client (protects the Azure quota)
+    global_rate_limit_per_minute: int = 60 # across every client (protects the upstream LLM quota)
     llm_max_retries: int = 4               # retries on 429 / 5xx / timeouts, with exponential backoff
     llm_max_concurrency: int = 4           # simultaneous in-flight LLM calls
     llm_timeout_seconds: float = 60.0
@@ -103,6 +130,19 @@ class Settings(BaseSettings):
     # still works, just without the speedup on repeated runs.
     redis_url: str = "redis://localhost:6379/0"
     redis_cache_enabled: bool = True
+
+    @property
+    def chat_model_label(self) -> str:
+        return {"groq": self.groq_chat_model, "openrouter": self.openrouter_chat_model,
+                "azure": self.azure_openai_chat_deployment or "azure"}[self.llm_provider]
+
+    @property
+    def embedding_model_label(self) -> str:
+        if self.embedding_provider == "azure":
+            return self.azure_openai_embedding_deployment or "azure"
+        if self.embedding_provider == "local":
+            return self.local_embedding_model
+        return self.openrouter_embedding_model
 
     @property
     def api_key_list(self) -> list[str]:

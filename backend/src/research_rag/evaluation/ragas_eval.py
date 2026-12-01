@@ -3,7 +3,7 @@
 Two things about wiring RAGAS to this project that are easy to get wrong, both
 verified against the installed version (ragas 0.3.9):
 
-1. **It will not use your Azure setup on its own.** `ragas.evaluate()` reaches
+1. **It will not use your configured providers on its own.** `ragas.evaluate()` reaches
    for a plain `OPENAI_API_KEY` unless you hand it judge models explicitly, so
    `build_ragas_models()` builds them from `config.settings` — no separate
    OpenAI key is needed anywhere in this project.
@@ -43,7 +43,7 @@ REFERENCE_FREE_METRICS = ("faithfulness", "answer_relevancy")
 
 
 def build_ragas_models(settings=None):
-    """Judge LLM + judge embeddings, pointed at this project's Azure deployments."""
+    """Judge LLM + judge embeddings, pointed at this project's configured providers."""
     from config.settings import get_settings
 
     with warnings.catch_warnings():
@@ -54,9 +54,9 @@ def build_ragas_models(settings=None):
         from research_rag.llm import build_chat_model, build_embeddings
 
         settings = settings or get_settings()
-        logger.info(f"RAGAS judge LLM -> Azure deployment={settings.azure_openai_chat_deployment}")
+        logger.info(f"RAGAS judge LLM -> {settings.llm_provider}:{settings.chat_model_label}")
         # Same factories as the agent; RAGAS drives the model itself, so let the SDK retry.
-        judge_llm = build_chat_model(settings, max_retries=2)
+        judge_llm = build_chat_model(settings, max_retries=2, fallback=False)
         judge_embeddings = build_embeddings(settings)
         return LangchainLLMWrapper(judge_llm), LangchainEmbeddingsWrapper(judge_embeddings)
 

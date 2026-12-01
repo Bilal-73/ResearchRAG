@@ -95,3 +95,50 @@ def test_text_chain_retries_through_the_runnable():
     prompt = ChatPromptTemplate.from_messages([("human", "{q}")])
     chain = _client([HTTPError(503), "fine"], sleeps).text_chain(prompt, purpose="t")
     assert chain.invoke({"q": "x"}) == "fine" and len(sleeps) == 1
+
+
+# ---------------------------------------------------------------- provider routing
+def test_fast_purposes_go_to_the_fast_model_and_get_token_headroom():
+    main = SequenceChatModel(outcomes=["main answer"])
+    fast = SequenceChatModel(outcomes=["fast answer", "fast again"])
+    client = LLMClient(main, fast_chat_model=fast, max_tokens_headroom=500, sleep=lambda _s: None)
+
+    assert client.chat([{"role": "user", "content": "q"}], purpose="classify", max_tokens=100) == "fast answer"
+    assert client.chat([{"role": "user", "content": "q"}], purpose="rewrite:expand") == "fast again"
+    assert client.chat([{"role": "user", "content": "q"}], purpose="generate") == "main answer"
+    assert fast.seen_kwargs[0]["max_tokens"] == 600
+
+
+def test_factory_builds_groq_with_openrouter_fallback_and_openrouter_embeddings():
+    from config.settings import Settings
+    from research_rag.llm import build_chat_model, build_embeddings
+
+    settings = Settings(_env_file=None, groq_api_key="g", openrouter_api_key="o")
+    chat = build_chat_model(settings)
+    assert chat.runnable.model_name == settings.groq_chat_model
+    assert "groq.com" in str(chat.runnable.openai_api_base)
+    assert chat.fallbacks[0].model_name == settings.openrouter_fallback_model
+    assert build_chat_model(settings, fast=True).runnable.model_name == settings.groq_fast_model
+    assert build_chat_model(settings, fallback=False).model_name == settings.groq_chat_model
+
+    emb = build_embeddings(settings)
+    assert emb.model == settings.openrouter_embedding_model
+    assert emb.check_embedding_ctx_length is False
+
+
+def test_factory_explains_a_missing_key():
+    from config.settings import Settings
+    from research_rag.llm import build_chat_model
+
+    with pytest.raises(ValueError, match="GROQ_API_KEY"):
+        build_chat_model(Settings(_env_file=None, groq_api_key=None, openrouter_api_key=None))
+
+
+def test_fallback_model_answers_when_primary_is_rate_limited():
+    primary = SequenceChatModel(outcomes=[HTTPError(429)])
+    backup = SequenceChatModel(outcomes=['{"ok": true}'])
+    client = LLMClient(primary.with_fallbacks([backup]), sleep=lambda _s: None)
+
+    assert client.chat_json([{"role": "user", "content": "q"}], purpose="judge", max_tokens=50) == {"ok": True}
+    assert backup.seen_kwargs[0]["response_format"] == {"type": "json_object"}
+    assert client.stats["retries"] == 0

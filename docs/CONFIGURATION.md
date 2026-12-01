@@ -11,22 +11,32 @@ A real environment variable always overrides the value in the file.
 
 ## Backend
 
-**Required.** The API will not start without these:
+**Required.** With the default providers (chat on Groq, embeddings on OpenRouter):
 
 | Variable | Example | Notes |
 |---|---|---|
-| `AZURE_OPENAI_EMBEDDING_ENDPOINT` | `https://<resource>.cognitiveservices.azure.com` | Base URL only, with no path or query string |
-| `AZURE_OPENAI_EMBEDDING_API_KEY` | — | Secret |
-| `AZURE_OPENAI_EMBEDDING_DEPLOYMENT` | `text-embedding-3-small` | Your deployment name |
-| `AZURE_OPENAI_CHAT_ENDPOINT` | `https://<resource>.openai.azure.com` | Can be a different resource from embeddings |
-| `AZURE_OPENAI_CHAT_API_KEY` | — | Secret |
-| `AZURE_OPENAI_CHAT_DEPLOYMENT` | `gpt-4o-mini` | Your deployment name |
+| `GROQ_API_KEY` | `gsk_...` | Secret. Free at console.groq.com |
+| `OPENROUTER_API_KEY` | `sk-or-...` | Secret. Free at openrouter.ai/keys. Used for embeddings and as the chat fallback |
+
+**Providers.** Groq has no embeddings API, so chat and embeddings are chosen separately:
+
+| Variable | Default | Notes |
+|---|---|---|
+| `LLM_PROVIDER` | `groq` | `groq`, `openrouter` or `azure` |
+| `EMBEDDING_PROVIDER` | `openrouter` | `openrouter`, `local` (sentence-transformers on CPU, no rate limit) or `azure` |
+| `GROQ_CHAT_MODEL` / `GROQ_FAST_MODEL` | `openai/gpt-oss-120b` / `openai/gpt-oss-20b` | The fast model handles intent, planning, rewrite, HyDE and grading |
+| `GROQ_REASONING_EFFORT` | `low` | gpt-oss reasons before answering; `low` keeps that cheap |
+| `LLM_REASONING_TOKEN_HEADROOM` | `512` | Added to each step's `max_tokens` so hidden reasoning can't starve the answer |
+| `OPENROUTER_EMBEDDING_MODEL` | `nvidia/nemotron-3.5-embed-1b:free` | Changing it means re-ingesting (vectors from different models don't mix) |
+| `OPENROUTER_FALLBACK_MODEL` / `LLM_FALLBACK_ENABLED` | `openrouter/free` / `true` | Answers on the same call when Groq fails or rate-limits |
+| `AZURE_OPENAI_*` | unset | Only needed when a provider is `azure` |
+
+Free-tier limits to plan around: Groq is limited per model (roughly 30 requests/min, 1K/day and 8K tokens/min for gpt-oss-120b). All OpenRouter `:free` models share one cap of 50 requests/day, or 1,000/day after a one-time $10 credit purchase.
 
 **Everything else has a working default.** Grouped by purpose:
 
 | Group | Variables | Defaults |
 |---|---|---|
-| API versions | `AZURE_OPENAI_EMBEDDING_API_VERSION`, `AZURE_OPENAI_CHAT_API_VERSION` | `2023-05-15`, `2025-01-01-preview` |
 | Qdrant | `QDRANT_URL`, `QDRANT_API_KEY`, `QDRANT_COLLECTION_NAME` | `http://localhost:6333`, empty, `arxiv_papers` |
 | Corpus | `HF_DATASET_REPO`, `HF_DATASET_SUBDIR`, `OPEN_RAGBENCH_DIR`, `CORPUS_MANIFEST_PATH` | `vectara/open_ragbench`, `pdf/arxiv`, `data/open_ragbench`, `data/arxiv_manifest.json` |
 | Ingestion | `CHUNK_MAX_TOKENS`, `CHUNK_OVERLAP_PARAGRAPHS`, `SKIP_REFERENCE_SECTIONS`, `CAPTION_FIGURES` | `400`, `1`, `true`, `false` |
@@ -66,5 +76,5 @@ Restart `npm run dev` after changing `.env.local`.
 - [ ] `TRUST_FORWARDED_FOR=true` **only** if a trusted reverse proxy sets `X-Forwarded-For`
 - [ ] `CHECKPOINT_BACKEND=sqlite` (or a shared store) if you run more than one worker
 - [ ] `QDRANT_API_KEY` set if Qdrant is reachable from outside the host
-- [ ] Rate limits sized to your Azure quota
+- [ ] Rate limits sized to your LLM provider's quota
 - [ ] `/health` shows `auth: ok`

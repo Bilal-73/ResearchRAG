@@ -13,7 +13,7 @@ started by `docker compose`, and one is an optional local model server.
 | 6379 | Redis | RESP | all interfaces (Docker) | No — caching fails open | `docker-compose.yml`, backend `REDIS_URL` |
 | 11434 | Ollama (OpenAI-compatible vision model) | HTTP | `localhost` | Only with `CAPTION_FIGURES=true` | backend `VLM_API_BASE` |
 
-Outbound only (no local port): **Azure OpenAI** for chat and embeddings, **Hugging Face Hub** for the
+Outbound only (no local port): **Groq** for chat, **OpenRouter** for embeddings and chat fallback, **Hugging Face Hub** for the
 corpus download and the reranker model on first use, and **arxiv.org** for links shown in the UI.
 
 ## Who talks to whom
@@ -23,7 +23,7 @@ browser ──► :5173  Vite dev server  (serves the React bundle only; it does
 browser ──► :8000  FastAPI          (direct cross-origin fetch, allowed by CORS_ORIGINS)
 :8000   ──► :6333  Qdrant           (QDRANT_URL)
 :8000   ──► :6379  Redis            (REDIS_URL)
-:8000   ──► Azure OpenAI            (AZURE_OPENAI_*_ENDPOINT)
+:8000   ──► Groq / OpenRouter       (GROQ_BASE_URL, OPENROUTER_BASE_URL)
 ingestion ──► :11434 Ollama         (VLM_API_BASE, only when CAPTION_FIGURES=true)
 ```
 
