@@ -1,0 +1,62 @@
+# Builds the Docker images on GitHub's runners and pushes them to Azure Container Registry.
+#
+# Why not `az acr build`? Free-trial subscriptions often reject ACR Tasks
+# (TasksOperationsNotAllowed), so the image is built here instead and only *pushed* to ACR.
+#
+# Runs on every push to the azure-deploy branch (main is never touched).
+# Repository settings -> Secrets and variables -> Actions:
+#   Variables: ACR_LOGIN_SERVER  e.g. researchragbilal.azurecr.io
+#              API_URL           https://<api-app-url>   (set later; the web image is skipped until then)
+#   Secrets:   ACR_USERNAME, ACR_PASSWORD   (Container registry -> Access keys)
+#              APP_API_KEY                  (only needed for the web image)
+name: Build images for Azure
+
+on:
+  push:
+    branches: [azure-deploy]
+
+permissions:
+  contents: read
+
+jobs:
+  api:
+    name: API image
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: docker/setup-buildx-action@v3
+      - uses: docker/login-action@v3
+        with:
+          registry: ${{ vars.ACR_LOGIN_SERVER }}
+          username: ${{ secrets.ACR_USERNAME }}
+          password: ${{ secrets.ACR_PASSWORD }}
+      - uses: docker/build-push-action@v6
+        with:
+          context: backend
+          push: true
+          tags: |
+            ${{ vars.ACR_LOGIN_SERVER }}/research-rag-api:v1
+            ${{ vars.ACR_LOGIN_SERVER }}/research-rag-api:${{ github.sha }}
+
+  web:
+    name: Web image
+    if: ${{ vars.API_URL != '' }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: docker/setup-buildx-action@v3
+      - uses: docker/login-action@v3
+        with:
+          registry: ${{ vars.ACR_LOGIN_SERVER }}
+          username: ${{ secrets.ACR_USERNAME }}
+          password: ${{ secrets.ACR_PASSWORD }}
+      - uses: docker/build-push-action@v6
+        with:
+          context: frontend
+          push: true
+          build-args: |
+            VITE_API_BASE_URL=${{ vars.API_URL }}
+            VITE_API_KEY=${{ secrets.APP_API_KEY }}
+          tags: |
+            ${{ vars.ACR_LOGIN_SERVER }}/research-rag-web:v1
+            ${{ vars.ACR_LOGIN_SERVER }}/research-rag-web:${{ github.sha }}
